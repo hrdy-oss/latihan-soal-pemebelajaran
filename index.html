@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Aplikasi latihan soal untuk murid dan guru. Data tersimpan di browser.">
+<title>Latihan Soal</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Lewati ke konten</a>
+<div class="banner" id="storageBanner" role="alert" hidden></div>
+
+<header class="topbar">
+  <div class="shell topbar__inner">
+    <span class="brand">Latihan <span class="mark">Soal</span></span>
+    <button type="button" class="btn btn--ghost" id="topAction" hidden></button>
+  </div>
+</header>
+
+<main id="main" class="shell" tabindex="-1">
+
+  <section id="view-landing" class="view" aria-labelledby="landingTitle">
+    <div class="landing">
+      <div>
+        <h1 id="landingTitle"><span class="mark">Latihan soal</span> dari gurumu.</h1>
+        <p class="lead">Pilih peran untuk mulai. Murid menjawab soal, guru menyiapkan soal.</p>
+        <p class="note">Data tersimpan di browser ini. Tidak ada akun dan tidak ada server.</p>
+      </div>
+      <div class="roles">
+        <button type="button" class="role role--student" id="btnStudent">
+          <span class="role__label">Saya murid</span>
+          <span class="role__desc">Isi nama, pilih paket, lalu kerjakan soal.</span>
+          <span class="role__go">Mulai mengerjakan</span>
+        </button>
+        <button type="button" class="role role--teacher" id="btnTeacher">
+          <span class="role__label">Saya guru</span>
+          <span class="role__desc">Buat dan ubah soal. Perlu PIN.</span>
+          <span class="role__go">Masuk menu guru</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-name" class="view" aria-labelledby="nameTitle" hidden>
+    <div class="narrow">
+      <div class="card">
+        <h1 id="nameTitle">Siapa namamu?</h1>
+        <p class="muted">Nama dipakai untuk menampilkan hasil latihan.</p>
+        <form id="nameForm" class="stack" novalidate style="margin-top:18px">
+          <div class="field">
+            <label for="studentName">Nama</label>
+            <input id="studentName" name="studentName" maxlength="40" autocomplete="name" placeholder="Tulis namamu">
+          </div>
+          <p class="form-error" id="nameError" role="alert" hidden></p>
+          <button class="btn btn--primary" type="submit">Lihat paket latihan</button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-packages" class="view" aria-labelledby="packagesTitle" hidden>
+    <div class="page-head">
+      <div>
+        <h1 id="packagesTitle">Pilih paket latihan</h1>
+        <p class="muted" id="packagesStudent"></p>
+      </div>
+      <button type="button" class="btn btn--ghost" id="btnChangeName">Ganti nama</button>
+    </div>
+    <div id="packageList"></div>
+    <div id="packagesEmpty" class="empty" hidden>
+      <p>Guru belum menambahkan paket latihan.</p>
+      <p>Kembali ke awal dan coba lagi nanti.</p>
+    </div>
+  </section>
+
+  <section id="view-quiz" class="view" aria-labelledby="quizTitle" hidden>
+    <div class="quiz-meta">
+      <span id="quizStudent"></span>
+      <span id="quizProgressText"></span>
+    </div>
+    <div class="progress" id="quizProgress" role="progressbar" aria-label="Kemajuan latihan" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0">
+      <span class="progress__bar" id="quizProgressBar"></span>
+    </div>
+    <h1 id="quizTitle" style="margin-bottom:18px"></h1>
+    <article id="questionCard" class="card question"></article>
+  </section>
+
+  <section id="view-result" class="view" aria-labelledby="resultTitle" hidden>
+    <div class="result-head">
+      <h1 id="resultTitle">Hasil latihan</h1>
+      <p class="muted" id="resultStudent"></p>
+      <p class="muted" id="resultPkg"></p>
+    </div>
+    <div class="result-top">
+      <div id="stamp" class="stamp">SELESAI</div>
+      <div>
+        <p class="result-score" id="resultScore"></p>
+        <p class="result-pct" id="resultPct"></p>
+        <p class="result-msg" id="resultMsg"></p>
+      </div>
+    </div>
+    <h2 class="review-heading">Pembahasan</h2>
+    <ol id="reviewList" class="review"></ol>
+    <div class="actions">
+      <button type="button" class="btn btn--primary" id="btnRetry">Ulangi latihan</button>
+      <button type="button" class="btn btn--secondary" id="btnOther">Pilih paket lain</button>
+      <button type="button" class="btn btn--ghost" id="btnHome">Kembali ke awal</button>
+    </div>
+  </section>
+
+  <section id="view-teacher" class="view" aria-labelledby="teacherTitle" hidden>
+    <div class="page-head">
+      <div>
+        <h1 id="teacherTitle">Menu guru</h1>
+        <p class="muted">Buat paket, atur soal, dan cadangkan data.</p>
+      </div>
+    </div>
+    <div id="teacherStatus" class="status" role="status" hidden></div>
+
+    <div class="toolbar">
+      <form id="newPackageForm" class="inline-form" novalidate>
+        <div class="field">
+          <label for="newPackageTitle">Judul paket baru</label>
+          <input id="newPackageTitle" maxlength="60" placeholder="Contoh: Perkalian dasar">
+        </div>
+        <button class="btn btn--primary" type="submit">Buat paket</button>
+      </form>
+      <div class="toolbar__right">
+        <button type="button" class="btn btn--secondary" id="btnExport">Ekspor data</button>
+        <button type="button" class="btn btn--secondary" id="btnImport">Impor data</button>
+        <input id="importFile" type="file" accept="application/json,.json" hidden>
+      </div>
+    </div>
+
+    <div id="teacherPackages"></div>
+    <div id="teacherEmpty" class="empty" hidden>
+      <p>Belum ada paket.</p>
+      <p>Buat paket pertama lewat kolom di atas.</p>
+    </div>
+  </section>
+
+  <section id="view-editor" class="view" aria-labelledby="editorTitle" hidden>
+    <button type="button" class="btn btn--ghost" id="btnBackTeacher">Kembali ke menu guru</button>
+    <h1 id="editorTitle" style="margin-top:18px"></h1>
+    <form id="titleForm" class="inline-form" novalidate>
+      <div class="field">
+        <label for="packageTitle">Judul paket</label>
+        <input id="packageTitle" maxlength="60">
+      </div>
+      <button type="submit" class="btn btn--secondary">Simpan judul</button>
+    </form>
+    <div id="editorStatus" class="status" role="status" hidden></div>
+
+    <div class="page-head">
+      <h2>Daftar soal</h2>
+      <button type="button" class="btn btn--primary" id="btnAddQuestion">Tambah soal</button>
+    </div>
+    <div id="questionList"></div>
+    <div id="questionEmpty" class="empty" hidden>
+      <p>Paket ini belum punya soal.</p>
+      <p>Tambahkan soal pertama lewat tombol di atas.</p>
+    </div>
+
+    <form id="questionForm" class="card editor-form" novalidate hidden>
+      <h2 id="questionFormTitle">Tambah soal</h2>
+      <p class="form-error" id="questionError" role="alert" hidden></p>
+
+      <div class="field">
+        <label for="qType">Jenis soal</label>
+        <select id="qType">
+          <option value="mc">Pilihan ganda</option>
+          <option value="tf">Benar atau salah</option>
+          <option value="short">Isian singkat</option>
+          <option value="essay">Esai</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="qText">Teks soal</label>
+        <textarea id="qText" rows="3" placeholder="Tulis pertanyaan di sini"></textarea>
+      </div>
+
+      <div id="mcFields">
+        <fieldset class="fieldset">
+          <legend>Pilihan jawaban</legend>
+          <p class="hint">Tandai satu jawaban benar. Isi 2 sampai 6 pilihan.</p>
+          <div id="mcOptions" class="option-edits"></div>
+          <button type="button" id="btnAddOption" class="btn btn--ghost btn--small">Tambah opsi</button>
+        </fieldset>
+      </div>
+
+      <div id="tfFields" class="fieldset" hidden>
+        <fieldset class="fieldset">
+          <legend>Jawaban benar</legend>
+          <div class="radio-row">
+            <label class="radio"><input type="radio" name="tfAnswer" value="true"> Benar</label>
+            <label class="radio"><input type="radio" name="tfAnswer" value="false"> Salah</label>
+          </div>
+        </fieldset>
+      </div>
+
+      <div id="shortFields" class="field" hidden>
+        <label for="qShort">Kunci jawaban</label>
+        <input id="qShort" maxlength="120" placeholder="Contoh: 7|tujuh">
+        <p class="hint">Beberapa alternatif dipisah dengan tanda |. Huruf besar dan kecil dianggap sama.</p>
+      </div>
+
+      <div id="essayFields" hidden>
+        <p class="hint">Jawaban esai tidak dinilai otomatis dan akan ditandai untuk dikoreksi guru.</p>
+      </div>
+
+      <div class="field">
+        <label for="qExplanation">Penjelasan (opsional)</label>
+        <textarea id="qExplanation" rows="2" placeholder="Kenapa jawabannya begitu?"></textarea>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn--primary">Simpan soal</button>
+        <button type="button" class="btn btn--ghost" id="btnCancelQuestion">Batal</button>
+      </div>
+    </form>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <div class="shell footer__inner">
+    <span>Latihan Soal</span>
+    <span>Data tersimpan di browser ini.</span>
+  </div>
+</footer>
+
+<dialog id="pinDialog" aria-labelledby="pinTitle">
+  <form id="pinForm" class="dialog-form" novalidate>
+    <h2 id="pinTitle">Masuk menu guru</h2>
+    <p class="muted" style="margin:0">Masukkan PIN guru untuk membuka menu.</p>
+    <div class="field">
+      <label for="pinInput">PIN</label>
+      <input id="pinInput" type="password" inputmode="numeric" autocomplete="off" maxlength="12">
+    </div>
+    <p class="form-error" id="pinError" role="alert" hidden>PIN salah. Coba lagi.</p>
+    <div class="form-actions">
+      <button type="submit" class="btn btn--primary">Masuk</button>
+      <button type="button" class="btn btn--ghost" id="btnPinCancel">Batal</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="js/app.js"></script>
+</body>
+</html>
