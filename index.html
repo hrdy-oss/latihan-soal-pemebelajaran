@@ -14,7 +14,7 @@
 
 <header class="topbar">
   <div class="shell topbar__inner">
-    <span class="brand">Latihan <span class="mark">Soal</span></span>
+    <span class="brand"><img class="brand__icon" src="assets/planet-cincin.svg" alt="" width="30" height="30">Latihan <span class="mark">Soal</span></span>
     <button type="button" class="btn btn--ghost" id="topAction" hidden></button>
   </div>
 </header>
@@ -23,7 +23,13 @@
 
   <section id="view-landing" class="view" aria-labelledby="landingTitle">
     <div class="landing">
-      <div>
+      <div class="landing__intro">
+        <div class="hero-art" aria-hidden="true">
+          <img class="hero-art__astronaut" src="assets/astronaut.svg" alt="" width="315" height="447">
+          <img class="hero-art__planet hero-art__planet--ring" src="assets/planet-cincin.svg" alt="" width="200" height="200">
+          <img class="hero-art__planet hero-art__planet--blue" src="assets/planet-biru.svg" alt="" width="120" height="120">
+          <img class="hero-art__planet hero-art__planet--purple" src="assets/planet-ungu.svg" alt="" width="120" height="120">
+        </div>
         <h1 id="landingTitle"><span class="mark">Latihan soal</span> dari gurumu.</h1>
         <p class="lead">Pilih peran untuk mulai. Murid menjawab soal, guru menyiapkan soal.</p>
         <p class="note">Data tersimpan di browser ini. Tidak ada akun dan tidak ada server.</p>
@@ -100,6 +106,7 @@
         <p class="result-pct" id="resultPct"></p>
         <p class="result-msg" id="resultMsg"></p>
       </div>
+      <img class="result-planet" src="assets/planet-merah.svg" alt="" aria-hidden="true" width="180" height="180">
     </div>
     <h2 class="review-heading">Pembahasan</h2>
     <ol id="reviewList" class="review"></ol>
@@ -229,6 +236,7 @@
   <div class="shell footer__inner">
     <span>Latihan Soal</span>
     <span>Data tersimpan di browser ini.</span>
+    <span>Ilustrasi Openclipart (CC0).</span>
   </div>
 </footer>
 
