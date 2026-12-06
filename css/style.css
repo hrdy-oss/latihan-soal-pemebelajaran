@@ -308,6 +308,113 @@ main[tabindex="-1"]:focus { outline: none; }
 .perf__meta { margin: 6px 0 0; color: var(--space-muted); font-size: .82rem; }
 
 .profile-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+
+/* Daily goal and journey map follow the space exploration reference. */
+.goal-orb {
+  display: grid;
+  place-items: center;
+  width: 112px;
+  aspect-ratio: 1;
+  margin: 8px auto 4px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .12);
+  background: conic-gradient(from -90deg, var(--cyan) 0 var(--goal-progress), rgba(255, 255, 255, .12) var(--goal-progress) 100%);
+  box-shadow: 0 0 28px rgba(103, 217, 245, .12);
+}
+.goal-orb__center {
+  display: grid;
+  place-content: center;
+  gap: 1px;
+  width: 88px;
+  aspect-ratio: 1;
+  border: 1px solid rgba(255, 255, 255, .1);
+  border-radius: 50%;
+  background: #141027;
+  text-align: center;
+}
+.goal-orb__center strong { color: var(--space-text); font-size: 1.35rem; line-height: 1.2; }
+.goal-orb__center span { color: var(--space-muted); font-size: .72rem; }
+
+.journey-map {
+  position: relative;
+  display: grid;
+  gap: 18px;
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 12px 0;
+}
+.journey-map::before {
+  content: "";
+  position: absolute;
+  top: 20px;
+  bottom: 20px;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  background: linear-gradient(to bottom, rgba(103, 217, 245, .15), var(--violet), rgba(217, 70, 166, .45));
+}
+.journey-map__stop { position: relative; display: flex; width: 100%; }
+.journey-map__stop:nth-child(odd) { justify-content: flex-start; }
+.journey-map__stop:nth-child(even) { justify-content: flex-end; }
+.journey-map__stop::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--cyan);
+  border-radius: 50%;
+  background: var(--space-950);
+  box-shadow: 0 0 15px rgba(103, 217, 245, .5);
+}
+.journey-node {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) 28px;
+  align-items: center;
+  gap: 14px;
+  width: calc(50% - 28px);
+  min-height: 118px;
+  padding: 16px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 22px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, .075), rgba(255, 255, 255, .035));
+  color: var(--space-text);
+  text-align: left;
+  cursor: pointer;
+  transition: transform .2s var(--ease), border-color .2s var(--ease), background .2s var(--ease), box-shadow .2s var(--ease);
+}
+.journey-node:hover:not(:disabled) {
+  transform: translateY(-3px);
+  border-color: rgba(168, 85, 247, .68);
+  background: linear-gradient(135deg, rgba(139, 92, 246, .16), rgba(255, 255, 255, .055));
+  box-shadow: 0 12px 34px rgba(4, 3, 16, .25), 0 0 24px rgba(139, 92, 246, .12);
+}
+.journey-node:disabled { cursor: not-allowed; opacity: .58; }
+.journey-node__planet { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; background: rgba(139, 92, 246, .14); }
+.journey-node__planet img { display: block; width: 64px; height: 64px; object-fit: contain; filter: drop-shadow(0 0 12px rgba(168, 85, 247, .26)); }
+.journey-map__stop--complete .journey-node__planet { background: rgba(103, 217, 245, .12); }
+.journey-map__stop--perfect .journey-node__planet { background: rgba(217, 70, 166, .16); }
+.journey-node__copy { display: grid; gap: 3px; min-width: 0; }
+.journey-node__eyebrow { color: var(--cyan); font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.journey-node__title { overflow-wrap: anywhere; font-size: 1rem; font-weight: 700; line-height: 1.25; }
+.journey-node__meta { color: var(--space-muted); font-size: .78rem; }
+.journey-node__action { margin-top: 4px; color: #D8B4FE; font-size: .78rem; font-weight: 700; }
+.journey-node__status { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid rgba(255, 255, 255, .18); border-radius: 50%; color: var(--space-muted); font-size: 1rem; }
+.journey-node__status--perfect { border-color: rgba(217, 70, 166, .55); color: #F0ABFC; }
+
+@media (max-width: 700px) {
+  .journey-map { gap: 14px; padding-left: 30px; }
+  .journey-map::before { left: 12px; transform: none; }
+  .journey-map__stop, .journey-map__stop:nth-child(even) { justify-content: flex-start; }
+  .journey-map__stop::before { left: -18px; width: 10px; height: 10px; }
+  .journey-node { width: 100%; grid-template-columns: 60px minmax(0, 1fr) 24px; gap: 12px; min-height: 104px; padding: 12px; border-radius: 18px; }
+  .journey-node__planet { width: 60px; height: 60px; }
+  .journey-node__planet img { width: 54px; height: 54px; }
+  .journey-node__status { width: 24px; height: 24px; }
+}
 .profile-card h2 { margin-bottom: 2px; font-size: 1.6rem; }
 .profile-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 18px 0 0; }
 .profile-facts div { padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .1); }
@@ -530,7 +637,17 @@ input::placeholder, textarea::placeholder { color: #6B7670; }
 }
 .package-row__title { font-weight: 700; font-size: 1.05rem; }
 .package-row__meta { color: var(--ink-muted); font-size: .875rem; }
+.package-row__main { min-width: 0; flex: 1; }
 .row-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.question-preview { margin-top: 10px; color: var(--ink); }
+.question-preview summary { width: fit-content; color: var(--violet-deep); font-size: .86rem; font-weight: 700; cursor: pointer; }
+.question-preview summary:focus-visible { outline-color: var(--focus-ink); }
+.question-preview__body { max-width: 680px; margin-top: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); }
+.question-preview__question { margin: 0 0 10px; font-weight: 700; white-space: pre-wrap; }
+.question-preview__options { display: grid; gap: 6px; margin: 0; padding-left: 24px; }
+.question-preview__options li { padding-left: 4px; }
+.question-preview__options .is-correct { color: var(--success); font-weight: 700; }
+.question-preview__answer, .question-preview__explanation { margin: 10px 0 0; color: var(--ink-muted); font-size: .9rem; white-space: pre-wrap; }
 
 .empty {
   padding: 24px;

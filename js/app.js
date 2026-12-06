@@ -709,10 +709,10 @@ function renderDashboard() {
       </article>
       <article class="stat">
         <span class="stat__label">Target hari ini</span>
-        <strong class="stat__value">${daily}<span class="stat__unit">/${goal} XP</span></strong>
-        <div class="meter meter--small" role="progressbar" aria-label="Target XP harian" aria-valuemin="0" aria-valuemax="${goal}" aria-valuenow="${Math.min(daily, goal)}">
-          <span style="width:${goalPct}%"></span>
+        <div class="goal-orb" role="progressbar" aria-label="Target XP harian" aria-valuemin="0" aria-valuemax="${goal}" aria-valuenow="${Math.min(daily, goal)}" style="--goal-progress:${goalPct}%">
+          <div class="goal-orb__center"><strong>${goalPct}%</strong><span>${daily}/${goal} XP</span></div>
         </div>
+        <span class="stat__note">${goalPct >= 100 ? 'Target tercapai. Kerja bagus!' : 'Sedikit demi sedikit, terus maju.'}</span>
       </article>
       <article class="stat">
         <span class="stat__label">Lencana</span>
@@ -768,28 +768,30 @@ function renderPackages() {
   }
 
   empty.hidden = true;
-  list.innerHTML = '<ul class="package-list">' + data.packages.map((pkg) => {
+  const planets = ['planet-ungu.svg', 'planet-biru.svg', 'planet-merah.svg', 'planet-cincin.svg'];
+  list.innerHTML = '<ol class="journey-map" aria-label="Daftar misi berdasarkan urutan">' + data.packages.map((pkg, index) => {
     const record = profile ? profile.packages[pkg.id] : null;
     const perfect = record && record.perfect;
-    const status = perfect
-      ? '<span class="chip chip--perfect">Sempurna</span>'
-      : record && record.completed
-        ? '<span class="chip">Selesai</span>'
-        : '';
+    const completed = Boolean(record && record.completed);
+    const statusText = perfect ? 'Sempurna' : completed ? 'Selesai' : pkg.questions.length ? 'Siap dijelajahi' : 'Belum siap';
+    const planet = planets[index % planets.length];
     const meta = record && record.bestPct != null
       ? 'Nilai terbaik ' + record.bestPct + '%, ' + pkg.questions.length + ' soal'
       : pkg.questions.length + ' soal, belum dikerjakan';
     return `
-    <li class="package-row">
-      <div>
-        <div class="package-row__title">${esc(pkg.title)} ${status}</div>
-        <div class="package-row__meta">${meta}</div>
-      </div>
-      ${pkg.questions.length
-        ? `<button type="button" class="btn btn--primary" data-start="${esc(pkg.id)}">${record ? 'Ulangi misi' : 'Mulai misi'}</button>`
-        : '<span class="package-row__meta">Belum ada soal</span>'}
+    <li class="journey-map__stop${completed ? ' journey-map__stop--complete' : ''}${perfect ? ' journey-map__stop--perfect' : ''}">
+      <button type="button" class="journey-node" data-start="${esc(pkg.id)}"${pkg.questions.length ? '' : ' disabled'} aria-label="${esc(pkg.title)}, ${statusText}, ${pkg.questions.length} soal">
+        <span class="journey-node__planet"><img src="assets/${planet}" alt="" loading="lazy" width="88" height="88"></span>
+        <span class="journey-node__copy">
+          <span class="journey-node__eyebrow">Misi ${String(index + 1).padStart(2, '0')} · ${completed ? 'Selesai' : pkg.questions.length ? 'Tersedia' : 'Belum siap'}</span>
+          <span class="journey-node__title">${esc(pkg.title)}</span>
+          <span class="journey-node__meta">${esc(meta)}</span>
+          <span class="journey-node__action">${pkg.questions.length ? (completed ? 'Ulangi misi' : 'Mulai misi') : 'Belum ada soal'}</span>
+        </span>
+        <span class="journey-node__status${perfect ? ' journey-node__status--perfect' : ''}" aria-hidden="true">${perfect ? '★' : completed ? '✓' : '·'}</span>
+      </button>
     </li>`;
-  }).join('') + '</ul>';
+  }).join('') + '</ol>';
 }
 
 function achievementProgress(profile, id) {
@@ -1230,6 +1232,13 @@ function showEditorStatus(message, isError) {
 
 function renderTeacher() {
   const list = $('#teacherPackages');
+  const questionCount = data.packages.reduce((total, pkg) => total + pkg.questions.length, 0);
+  const activeCount = data.packages.filter((pkg) => pkg.questions.length > 0).length;
+  const emptyCount = data.packages.length - activeCount;
+  $('#teacherOverview').innerHTML = `
+    <article class="stat"><span class="stat__label">Paket aktif</span><strong class="stat__value">${activeCount}</strong><span class="stat__note">Paket berisi soal.</span></article>
+    <article class="stat"><span class="stat__label">Total soal</span><strong class="stat__value">${questionCount}</strong><span class="stat__note">Soal di semua paket.</span></article>
+    <article class="stat"><span class="stat__label">Paket kosong</span><strong class="stat__value">${emptyCount}</strong><span class="stat__note">Siap diisi dengan soal.</span></article>`;
   if (!data.packages.length) {
     list.innerHTML = '';
     $('#teacherEmpty').hidden = false;
@@ -1293,9 +1302,21 @@ function renderQuestionList() {
   $('#questionEmpty').hidden = true;
   list.innerHTML = '<ul class="package-list">' + pkg.questions.map((question, index) => `
     <li class="package-row">
-      <div>
+      <div class="package-row__main">
         <div class="package-row__meta"><span class="badge">${TYPE_LABELS[question.type]}</span> Soal ${index + 1}</div>
         <div class="package-row__title">${esc(question.text)}</div>
+        <details class="question-preview">
+          <summary>Pratinjau soal dan kunci</summary>
+          <div class="question-preview__body">
+            <p class="question-preview__question">${esc(question.text)}</p>
+            ${question.image ? `<figure class="q-figure q-figure--review"><img src="${esc(question.image.src)}" alt="${esc(question.image.alt)}" width="${question.image.width}" height="${question.image.height}" loading="lazy" decoding="async"></figure>` : ''}
+            ${question.type === 'mc' ? `<ol class="question-preview__options">${question.options.map((option, optionIndex) => `<li${optionIndex === question.answer ? ' class="is-correct"' : ''}>${esc(option)}${optionIndex === question.answer ? '<span> · Kunci</span>' : ''}</li>`).join('')}</ol>` : ''}
+            ${question.type === 'tf' ? `<p class="question-preview__answer"><strong>Kunci:</strong> ${formatKey(question)}</p>` : ''}
+            ${question.type === 'short' ? `<p class="question-preview__answer"><strong>Kunci:</strong> ${esc(formatKey(question))}</p>` : ''}
+            ${question.type === 'essay' ? '<p class="question-preview__answer">Jawaban esai dikoreksi oleh guru.</p>' : ''}
+            ${question.explanation ? `<p class="question-preview__explanation"><strong>Pembahasan:</strong> ${esc(question.explanation)}</p>` : ''}
+          </div>
+        </details>
       </div>
       <div class="row-actions">
         <button type="button" class="btn btn--secondary btn--small" data-edit-q="${esc(question.id)}">Ubah</button>
