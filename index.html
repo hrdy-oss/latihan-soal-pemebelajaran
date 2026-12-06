@@ -189,6 +189,22 @@
         <textarea id="qText" rows="3" placeholder="Tulis pertanyaan di sini"></textarea>
       </div>
 
+      <div class="field">
+        <label for="qImage">Gambar soal (opsional)</label>
+        <input id="qImage" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="qImageHint">
+        <p class="hint" id="qImageHint">PNG, JPEG, atau WebP. Gambar dikecilkan otomatis lalu disimpan di browser ini.</p>
+        <div id="qImagePreview" class="image-edit" hidden>
+          <img id="qImageThumb" alt="" width="160" height="120">
+          <button type="button" class="btn btn--ghost btn--small" id="btnRemoveImage">Hapus gambar</button>
+        </div>
+      </div>
+
+      <div class="field" id="qImageAltField" hidden>
+        <label for="qImageAlt">Deskripsi gambar</label>
+        <input id="qImageAlt" maxlength="160" placeholder="Contoh: Diagram segitiga siku-siku">
+        <p class="hint">Dipakai pembaca layar. Wajib diisi kalau soal punya gambar.</p>
+      </div>
+
       <div id="mcFields">
         <fieldset class="fieldset">
           <legend>Pilihan jawaban</legend>

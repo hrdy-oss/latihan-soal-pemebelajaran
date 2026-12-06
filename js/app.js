@@ -2,6 +2,10 @@
 
 const TEACHER_PIN = '2468'; // Ganti PIN guru di sini.
 const STORAGE_KEY = 'latihansoal.v1';
+const IMAGE_MAX_SIDE = 1000;
+const IMAGE_MAX_DATA_URL = 380000;
+const IMAGE_SRC_PATTERN = /^data:image\/(?:png|jpe?g|webp);base64,[a-z0-9+/=]+$/i;
+const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 const TYPE_LABELS = {
   mc: 'Pilihan ganda',
   tf: 'Benar atau salah',
@@ -93,6 +97,30 @@ function seedData() {
   };
 }
 
+function normalizeImage(raw, where) {
+  if (raw === undefined || raw === null) return { ok: true, image: null };
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ok: false, error: where + ' punya data gambar yang tidak valid.' };
+  }
+  const src = typeof raw.src === 'string' ? raw.src.trim() : '';
+  if (!src) {
+    return { ok: false, error: where + ' gambarnya tidak punya sumber.' };
+  }
+  if (!IMAGE_SRC_PATTERN.test(src) || src.length > IMAGE_MAX_DATA_URL) {
+    return { ok: false, error: where + ' memakai gambar yang tidak didukung. Unggah ulang gambarnya dari menu guru.' };
+  }
+  const alt = typeof raw.alt === 'string' ? raw.alt.trim() : '';
+  if (!alt) {
+    return { ok: false, error: where + ' gambarnya belum punya deskripsi.' };
+  }
+  const width = Number.isInteger(raw.width) && raw.width > 0 && raw.width <= 20000 ? raw.width : 0;
+  const height = Number.isInteger(raw.height) && raw.height > 0 && raw.height <= 20000 ? raw.height : 0;
+  if (!width || !height) {
+    return { ok: false, error: where + ' gambarnya belum punya ukuran.' };
+  }
+  return { ok: true, image: { src, alt, width, height } };
+}
+
 function validateAndNormalize(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return { ok: false, error: 'Isi file harus berupa objek JSON.' };
@@ -142,12 +170,18 @@ function validateAndNormalize(raw) {
         return { ok: false, error: where + ' memakai jenis soal yang tidak dikenal.' };
       }
 
+      const imageResult = normalizeImage(sourceQ.image, where);
+      if (!imageResult.ok) {
+        return { ok: false, error: imageResult.error };
+      }
+
       const question = {
         id: uniqueId(sourceQ.id),
         type: sourceQ.type,
         text,
         explanation: typeof sourceQ.explanation === 'string' ? sourceQ.explanation.trim() : ''
       };
+      if (imageResult.image) question.image = imageResult.image;
 
       if (sourceQ.type === 'mc') {
         if (!Array.isArray(sourceQ.options) || sourceQ.options.length < 2 || sourceQ.options.length > 6) {
@@ -427,6 +461,10 @@ function renderQuestion(focusQuestion) {
   progress.setAttribute('aria-valuemax', String(total));
   progress.setAttribute('aria-valuenow', String(number));
 
+  const imageHtml = question.image
+    ? `<figure class="q-figure"><img src="${esc(question.image.src)}" alt="${esc(question.image.alt)}" width="${question.image.width}" height="${question.image.height}" decoding="async"></figure>`
+    : '';
+
   let body = '';
   if (question.type === 'mc' || question.type === 'tf') {
     const options = question.type === 'mc'
@@ -458,6 +496,7 @@ function renderQuestion(focusQuestion) {
       <span class="badge">${TYPE_LABELS[question.type]}</span>
     </div>
     <h2 class="q-text" tabindex="-1">${esc(question.text)}</h2>
+    ${imageHtml}
     <form id="answerForm" class="answer-form" autocomplete="off">${body}</form>
     <div class="q-nav">
       <button type="button" class="btn btn--ghost" id="btnPrev"${state.quiz.index === 0 ? ' disabled' : ''}>Kembali</button>
@@ -607,6 +646,9 @@ function renderResult() {
     const keyText = question.type === 'essay' ? '' : formatKey(question);
     const icon = statusClass === 'correct' ? '&#10003;' : statusClass === 'wrong' ? '&#10007;' : '';
     const rowClass = 'review__row' + (statusClass === 'wrong' ? ' review__row--wrong' : '');
+    const imageHtml = question.image
+      ? `<figure class="q-figure q-figure--review"><img src="${esc(question.image.src)}" alt="${esc(question.image.alt)}" width="${question.image.width}" height="${question.image.height}" decoding="async"></figure>`
+      : '';
 
     return `<li class="${rowClass}" style="--i:${index}">
       <div class="review__head">
@@ -615,6 +657,7 @@ function renderResult() {
         <span class="review__mark review__mark--${statusClass}">${icon ? '<span aria-hidden="true">' + icon + '</span> ' : ''}${statusText}</span>
       </div>
       <p class="review__q">${esc(question.text)}</p>
+      ${imageHtml}
       <p class="review__line"><strong>Jawabanmu:</strong> ${answerText ? esc(answerText) : '<em>Belum dijawab</em>'}</p>
       ${question.type !== 'essay' ? `<p class="review__line"><strong>Kunci:</strong> <mark>${esc(keyText)}</mark></p>` : ''}
       ${question.explanation ? `<p class="review__line"><strong>Penjelasan:</strong> ${esc(question.explanation)}</p>` : ''}
@@ -732,6 +775,7 @@ function openQuestionForm(question) {
       type: question.type,
       text: question.text,
       explanation: question.explanation || '',
+      image: question.image ? Object.assign({}, question.image) : null,
       options: question.type === 'mc' ? question.options.slice() : ['', ''],
       correct: question.type === 'mc' ? question.answer : 0,
       tf: question.type === 'tf' ? question.answer : null,
@@ -743,6 +787,7 @@ function openQuestionForm(question) {
       type: 'mc',
       text: '',
       explanation: '',
+      image: null,
       options: ['', ''],
       correct: 0,
       tf: null,
@@ -754,9 +799,11 @@ function openQuestionForm(question) {
   $('#qType').value = state.form.type;
   $('#qText').value = state.form.text;
   $('#qExplanation').value = state.form.explanation;
+  $('#qImage').value = '';
   $('#questionError').hidden = true;
   $('#questionError').textContent = '';
   applyFormType();
+  renderImageEditor();
   $('#questionForm').hidden = false;
   $('#qText').focus();
   $('#questionForm').scrollIntoView({ behavior: prefersReduced() ? 'auto' : 'smooth', block: 'start' });
@@ -801,6 +848,69 @@ function hideQuestionForm() {
   state.form = null;
   $('#questionForm').hidden = true;
   $('#questionError').hidden = true;
+}
+
+function showQuestionError(message) {
+  const box = $('#questionError');
+  box.textContent = message;
+  box.hidden = false;
+}
+
+function renderImageEditor() {
+  if (!state.form) return;
+  const image = state.form.image;
+  const preview = $('#qImagePreview');
+  const altField = $('#qImageAltField');
+  preview.hidden = !image;
+  altField.hidden = !image;
+  if (image) {
+    $('#qImageThumb').src = image.src;
+    $('#qImageAlt').value = image.alt || '';
+  } else {
+    $('#qImageThumb').removeAttribute('src');
+    $('#qImageAlt').value = '';
+  }
+}
+
+function loadImageFile(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(image);
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('File gambar tidak bisa dibaca.'));
+    };
+    image.src = url;
+  });
+}
+
+async function compressImage(file) {
+  const image = await loadImageFile(file);
+  const scale = Math.min(1, IMAGE_MAX_SIDE / Math.max(image.naturalWidth, image.naturalHeight));
+  const width = Math.max(1, Math.round(image.naturalWidth * scale));
+  const height = Math.max(1, Math.round(image.naturalHeight * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Browser ini tidak bisa mengolah gambar.');
+  const mime = canvas.toDataURL('image/webp').startsWith('data:image/webp') ? 'image/webp' : 'image/jpeg';
+  if (mime === 'image/jpeg') {
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, width, height);
+  }
+  ctx.drawImage(image, 0, 0, width, height);
+
+  let dataUrl = canvas.toDataURL(mime, 0.78);
+  if (dataUrl.length > IMAGE_MAX_DATA_URL) dataUrl = canvas.toDataURL(mime, 0.55);
+  if (dataUrl.length > IMAGE_MAX_DATA_URL) {
+    throw new Error('Gambar masih terlalu besar setelah dikecilkan. Pakai gambar yang lebih sederhana atau lebih kecil.');
+  }
+  return { src: dataUrl, alt: '', width, height };
 }
 
 function openName() {
@@ -1024,16 +1134,21 @@ function wireEvents() {
     event.preventDefault();
     if (!state.form) return;
     const form = state.form;
-    const fail = (message) => {
-      const box = $('#questionError');
-      box.textContent = message;
-      box.hidden = false;
-    };
+    const fail = showQuestionError;
     const text = form.text.trim();
     if (!text) {
       fail('Teks soal wajib diisi.');
       $('#qText').focus();
       return;
+    }
+    if (form.image) {
+      const alt = form.image.alt.trim();
+      if (!alt) {
+        fail('Isi deskripsi gambar supaya bisa dibaca pembaca layar.');
+        $('#qImageAlt').focus();
+        return;
+      }
+      form.image.alt = alt;
     }
 
     let question;
@@ -1073,6 +1188,7 @@ function wireEvents() {
     } else {
       question = { type: 'essay', text, explanation: form.explanation.trim() };
     }
+    if (form.image) question.image = form.image;
 
     const pkg = getPackage(state.editorPkgId);
     if (!pkg) return;
@@ -1084,13 +1200,56 @@ function wireEvents() {
     } else {
       pkg.questions.push(Object.assign({ id: uid() }, question));
     }
-    saveData();
+    const saved = saveData();
     hideQuestionForm();
     renderQuestionList();
-    showEditorStatus(wasEditing ? 'Soal diperbarui.' : 'Soal ditambahkan.');
+    showEditorStatus(
+      saved
+        ? (wasEditing ? 'Soal diperbarui.' : 'Soal ditambahkan.')
+        : 'Soal tampil, tetapi gagal disimpan. Ekspor data sekarang sebelum menutup halaman.',
+      !saved
+    );
   });
 
   $('#btnCancelQuestion').addEventListener('click', hideQuestionForm);
+
+  $('#qImage').addEventListener('change', async (event) => {
+    const input = event.target;
+    const file = input.files && input.files[0];
+    input.value = '';
+    if (!file || !state.form) return;
+    if (!IMAGE_TYPES.includes(file.type)) {
+      showQuestionError('Pilih file PNG, JPEG, atau WebP.');
+      return;
+    }
+    const form = state.form;
+    const previousAlt = form.image ? form.image.alt : '';
+    input.disabled = true;
+    $('#questionError').hidden = true;
+    try {
+      const image = await compressImage(file);
+      if (state.form !== form) return;
+      form.image = Object.assign(image, { alt: previousAlt });
+      renderImageEditor();
+      if (!form.image.alt) $('#qImageAlt').focus();
+    } catch (error) {
+      if (state.form === form) showQuestionError(error.message || 'Gambar tidak bisa diproses.');
+    } finally {
+      input.disabled = false;
+    }
+  });
+
+  $('#qImageAlt').addEventListener('input', (event) => {
+    if (state.form && state.form.image) state.form.image.alt = event.target.value;
+  });
+
+  $('#btnRemoveImage').addEventListener('click', () => {
+    if (!state.form) return;
+    state.form.image = null;
+    $('#qImage').value = '';
+    renderImageEditor();
+    $('#qImage').focus();
+  });
 
   $('#mcOptions').addEventListener('input', (event) => {
     if (state.form && event.target.classList.contains('mc-option')) {
@@ -1223,6 +1382,46 @@ function runSelfTest() {
     eq(result.ok, true);
     if (result.data.packages[0].id === result.data.packages[1].id) throw new Error('id paket masih ganda');
     if (result.data.packages[0].questions[0].id === result.data.packages[0].questions[1].id) throw new Error('id soal masih ganda');
+  });
+  check('validasi menerima gambar soal', () => {
+    const result = validateAndNormalize({
+      packages: [{
+        title: 'Uji',
+        questions: [{
+          type: 'essay',
+          text: 'Lihat gambar.',
+          image: { src: 'data:image/png;base64,AAAA', alt: 'Contoh gambar', width: 10, height: 10 }
+        }]
+      }]
+    });
+    eq(result.ok, true);
+    eq(result.data.packages[0].questions[0].image.alt, 'Contoh gambar');
+  });
+  check('validasi menolak gambar tanpa deskripsi', () => {
+    const result = validateAndNormalize({
+      packages: [{
+        title: 'Uji',
+        questions: [{
+          type: 'essay',
+          text: 'Lihat gambar.',
+          image: { src: 'data:image/png;base64,AAAA', width: 10, height: 10 }
+        }]
+      }]
+    });
+    eq(result.ok, false);
+  });
+  check('validasi menolak sumber gambar asing', () => {
+    const result = validateAndNormalize({
+      packages: [{
+        title: 'Uji',
+        questions: [{
+          type: 'essay',
+          text: 'Lihat gambar.',
+          image: { src: 'https://contoh.test/gambar.png', alt: 'Contoh', width: 10, height: 10 }
+        }]
+      }]
+    });
+    eq(result.ok, false);
   });
   check('format jawaban pilihan ganda', () => {
     eq(formatAnswer({ type: 'mc', options: ['a', 'b', 'c'] }, '2'), 'c');

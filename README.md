@@ -34,8 +34,10 @@ Ganti nilai di antara tanda kutip. PIN ini hanya penghalang di kelas. Siapa pun 
 
 Data tersimpan di `localStorage` browser dengan kunci `latihansoal.v1`, hanya di browser dan perangkat itu.
 
-- **Ekspor** mengunduh semua paket sebagai file JSON.
+- **Ekspor** mengunduh semua paket sebagai file JSON, termasuk gambar soal.
 - **Impor** mengganti seluruh data setelah validasi dan konfirmasi. Ekspor dulu sebelum impor.
+
+Gambar soal ikut memakai kuota `localStorage` yang biasanya sekitar 5 MB. Aplikasi mengecilkan gambar yang diunggah, tetapi tetap simpan cadangan secara berkala bila satu paket punya banyak gambar.
 
 ## Format impor
 
@@ -94,6 +96,18 @@ Aturan tiap bagian:
 - `short`: `answer` berisi kunci. Beberapa alternatif dipisah tanda `|`, misalnya `"7|tujuh"`.
 - `essay`: tidak perlu `answer`.
 - `explanation` boleh diisi atau dihilangkan.
+- `image` boleh diisi atau dihilangkan. Paling mudah lewat tombol **Gambar soal** di menu guru. Formatnya:
+
+```json
+"image": {
+  "src": "data:image/webp;base64,<isi base64 gambar>",
+  "alt": "Diagram segitiga siku-siku",
+  "width": 1000,
+  "height": 700
+}
+```
+
+`src` hanya menerima gambar PNG, JPEG, atau WebP dalam bentuk data URL. `alt` wajib diisi sebagai deskripsi untuk pembaca layar. `width` dan `height` wajib berupa angka piksel asli gambar. Impor akan menolak gambar yang tidak memenuhi aturan ini.
 
 Simpan file dengan akhiran `.json`, lalu buka **Saya guru**, masukkan PIN, klik **Impor data**, pilih file, dan setujui konfirmasi. File yang tidak sesuai akan ditolak dengan pesan kesalahan.
 
