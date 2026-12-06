@@ -14,7 +14,16 @@ Lalu buka `http://localhost:8000/index.html`.
 
 ## Murid
 
-Isi nama, pilih paket, kerjakan satu soal per layar. Skor dan pembahasan muncul di akhir. Jawaban esai tidak dinilai otomatis dan ditandai "Perlu dikoreksi guru".
+Isi nama, lalu buka dashboard. Dari sana murid bisa melihat level, XP, streak, target harian, peta misi, lencana, progress, dan profil. Satu soal tampil per layar. Skor, XP, dan pembahasan muncul di akhir. Jawaban esai tidak dinilai otomatis dan ditandai "Perlu dikoreksi guru".
+
+Aturan XP:
+
+- Jawaban benar yang baru memperbaiki skor terbaik memberi 10 XP. Mengulang dengan skor yang sama tidak menambah XP.
+- Menyelesaikan paket pertama kali memberi 50 XP.
+- Misi sempurna pertama kali memberi 30 XP.
+- Setiap lencana memberi XP satu kali. Besaran reward ada di `GAME` pada `js/app.js`.
+
+Level memakai ambang XP berikut: Space Cadet 0, Junior Explorer 100, Star Navigator 250, Galaxy Adventurer 500, Cosmic Master 1000. Target XP harian bisa diubah di halaman profil. Streak bertambah saat murid menyelesaikan misi pada hari berturut-turut. Semua angka berasal dari hasil kuis yang benar-benar diselesaikan di browser ini.
 
 ## Guru
 
@@ -32,7 +41,7 @@ Ganti nilai di antara tanda kutip. PIN ini hanya penghalang di kelas. Siapa pun 
 
 ## Simpan dan cadangan
 
-Data tersimpan di `localStorage` browser dengan kunci `latihansoal.v1`, hanya di browser dan perangkat itu.
+Data paket dan soal tersimpan di `localStorage` browser dengan kunci `latihansoal.v1`. Progres murid memakai kunci terpisah, `latihansoal.progress.v1`, di browser dan perangkat yang sama. Ekspor dan impor saat ini hanya mencakup paket soal, bukan progres murid.
 
 - **Ekspor** mengunduh semua paket sebagai file JSON, termasuk gambar soal.
 - **Impor** mengganti seluruh data setelah validasi dan konfirmasi. Ekspor dulu sebelum impor.

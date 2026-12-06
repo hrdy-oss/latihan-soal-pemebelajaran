@@ -12,11 +12,35 @@ const TYPE_LABELS = {
   short: 'Isian singkat',
   essay: 'Esai'
 };
+const PROGRESS_KEY = 'latihansoal.progress.v1';
+const GAME = {
+  correctXp: 10,
+  completeXp: 50,
+  perfectXp: 30,
+  dailyGoal: 50,
+  dailyGoalChoices: [30, 50, 100],
+  levels: [
+    { at: 0, name: 'Space Cadet' },
+    { at: 100, name: 'Junior Explorer' },
+    { at: 250, name: 'Star Navigator' },
+    { at: 500, name: 'Galaxy Adventurer' },
+    { at: 1000, name: 'Cosmic Master' }
+  ],
+  achievements: {
+    'first-mission': { name: 'First Mission', desc: 'Selesaikan satu paket misi.', reward: 20 },
+    'perfect-score': { name: 'Perfect Score', desc: 'Dapatkan nilai 100% pada satu misi.', reward: 30 },
+    explorer: { name: 'Explorer', desc: 'Selesaikan tiga paket misi berbeda.', reward: 40 },
+    'consistent-learner': { name: 'Consistent Learner', desc: 'Belajar tiga hari berturut-turut.', reward: 40 },
+    'knowledge-collector': { name: 'Knowledge Collector', desc: 'Kumpulkan 100 jawaban benar.', reward: 60 },
+    'no-mistakes': { name: 'No Mistakes', desc: 'Benar semua pada misi dengan 5 soal atau lebih.', reward: 50 }
+  }
+};
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 
 let data = null;
+let progress = null;
 let storageAvailable = true;
 let quizBusy = false;
 
@@ -270,6 +294,210 @@ function showStorageBanner(message) {
   banner.hidden = false;
 }
 
+function todayKey(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return year + '-' + month + '-' + day;
+}
+
+function yesterdayKey() {
+  const date = new Date();
+  date.setDate(date.getDate() - 1);
+  return todayKey(date);
+}
+
+function levelFor(xp) {
+  const safeXp = Math.max(0, Number(xp) || 0);
+  let index = 0;
+  GAME.levels.forEach((level, levelIndex) => {
+    if (safeXp >= level.at) index = levelIndex;
+  });
+  const current = GAME.levels[index];
+  const next = GAME.levels[index + 1] || null;
+  return {
+    number: index + 1,
+    name: current.name,
+    at: current.at,
+    nextAt: next ? next.at : null,
+    nextName: next ? next.name : '',
+    toNext: next ? next.at - safeXp : 0,
+    pct: next ? Math.min(100, Math.round(((safeXp - current.at) / (next.at - current.at)) * 100)) : 100
+  };
+}
+
+function emptyProfile(name) {
+  return {
+    name,
+    createdAt: Date.now(),
+    xp: 0,
+    totalCorrect: 0,
+    totalAnswered: 0,
+    perfectCount: 0,
+    streak: 0,
+    lastActive: '',
+    dailyDate: '',
+    dailyXp: 0,
+    dailyGoal: GAME.dailyGoal,
+    packages: {},
+    achievements: {},
+    history: []
+  };
+}
+
+function loadProgress() {
+  try {
+    const raw = localStorage.getItem(PROGRESS_KEY);
+    if (!raw) return { version: 1, profiles: {} };
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || !parsed.profiles || typeof parsed.profiles !== 'object') {
+      return { version: 1, profiles: {} };
+    }
+    return { version: 1, profiles: parsed.profiles };
+  } catch (error) {
+    return { version: 1, profiles: {} };
+  }
+}
+
+function saveProgress() {
+  if (!storageAvailable || !progress) return false;
+  try {
+    localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
+    return true;
+  } catch (error) {
+    storageAvailable = false;
+    showStorageBanner('Penyimpanan browser gagal. Progres belajar hanya bertahan selama halaman ini terbuka.');
+    return false;
+  }
+}
+
+function ensureProfile(name) {
+  const key = normalize(name);
+  if (!key) return null;
+  const stored = progress.profiles[key];
+  const profile = Object.assign(emptyProfile(name), stored && typeof stored === 'object' ? stored : {});
+  profile.name = name;
+  profile.packages = stored && stored.packages && typeof stored.packages === 'object' ? stored.packages : {};
+  profile.achievements = stored && stored.achievements && typeof stored.achievements === 'object' ? stored.achievements : {};
+  profile.history = stored && Array.isArray(stored.history) ? stored.history.slice(-60) : [];
+  profile.dailyGoal = GAME.dailyGoalChoices.includes(profile.dailyGoal) ? profile.dailyGoal : GAME.dailyGoal;
+  progress.profiles[key] = profile;
+  return profile;
+}
+
+function currentProfile() {
+  if (!state.studentName) return null;
+  return ensureProfile(state.studentName);
+}
+
+function completedPackageCount(profile) {
+  return Object.keys(profile.packages).filter((id) => profile.packages[id] && profile.packages[id].completed).length;
+}
+
+// XP hanya dari perbaikan skor, bukan dari mengulang soal yang sama.
+function applyAttempt(profile, pkg, score, today, yesterday) {
+  const previous = profile.packages[pkg.id] || {};
+  const firstComplete = !previous.completed;
+  const firstPerfect = score.total > 0 && score.pct === 100 && !previous.perfect;
+  const improvedCorrect = Math.max(0, score.correct - (Number(previous.bestCorrect) || 0));
+
+  let gained = improvedCorrect * GAME.correctXp;
+  const answerXp = gained;
+  const completeXp = firstComplete ? GAME.completeXp : 0;
+  const perfectXp = firstPerfect ? GAME.perfectXp : 0;
+  gained += completeXp + perfectXp;
+  let achievementXp = 0;
+
+  if (profile.lastActive !== today) {
+    profile.streak = profile.lastActive === yesterday ? (Number(profile.streak) || 0) + 1 : 1;
+    profile.lastActive = today;
+  } else if (!profile.streak) {
+    profile.streak = 1;
+  }
+  if (profile.dailyDate !== today) {
+    profile.dailyDate = today;
+    profile.dailyXp = 0;
+  }
+
+  profile.totalCorrect += score.correct;
+  profile.totalAnswered += score.total;
+  if (firstPerfect) profile.perfectCount += 1;
+  profile.packages[pkg.id] = {
+    attempts: (Number(previous.attempts) || 0) + 1,
+    bestCorrect: Math.max(Number(previous.bestCorrect) || 0, score.correct),
+    bestTotal: score.total,
+    bestPct: score.pct == null ? (previous.bestPct == null ? null : previous.bestPct) : Math.max(Number(previous.bestPct) || 0, score.pct),
+    completed: true,
+    perfect: Boolean(previous.perfect) || firstPerfect,
+    lastAt: Date.now()
+  };
+
+  const newAchievements = [];
+  const earn = (id) => {
+    if (profile.achievements[id] || !GAME.achievements[id]) return;
+    const definition = GAME.achievements[id];
+    profile.achievements[id] = Date.now();
+    achievementXp += definition.reward;
+    gained += definition.reward;
+    newAchievements.push(Object.assign({ id }, definition));
+  };
+  const completed = completedPackageCount(profile);
+  if (completed >= 1) earn('first-mission');
+  if (profile.perfectCount >= 1) earn('perfect-score');
+  if (completed >= 3) earn('explorer');
+  if (profile.streak >= 3) earn('consistent-learner');
+  if (profile.totalCorrect >= 100) earn('knowledge-collector');
+  if (firstPerfect && score.total >= 5) earn('no-mistakes');
+
+  const levelBefore = levelFor(profile.xp);
+  profile.xp += gained;
+  profile.dailyXp += gained;
+  const levelAfter = levelFor(profile.xp);
+
+  profile.history.push({
+    at: Date.now(),
+    pkgId: pkg.id,
+    pkgTitle: pkg.title,
+    correct: score.correct,
+    total: score.total,
+    pct: score.pct,
+    xp: gained
+  });
+  if (profile.history.length > 60) profile.history = profile.history.slice(-60);
+
+  return {
+    gained,
+    answerXp,
+    completeXp,
+    perfectXp,
+    achievementXp,
+    levelBefore,
+    levelAfter,
+    newAchievements,
+    dailyXp: profile.dailyXp,
+    dailyGoal: profile.dailyGoal,
+    streak: profile.streak,
+    totalXp: profile.xp
+  };
+}
+
+function recordAttempt(pkg, score) {
+  const profile = currentProfile();
+  if (!profile) return null;
+  const reward = applyAttempt(profile, pkg, score, todayKey(), yesterdayKey());
+  saveProgress();
+  return reward;
+}
+
+function formatDate(timestamp) {
+  if (!timestamp) return '';
+  return new Date(timestamp).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+}
+
+function dailyXp(profile) {
+  return profile.dailyDate === todayKey() ? profile.dailyXp : 0;
+}
+
 function isAnswered(question, value) {
   if (value === undefined || value === null) return false;
   if (typeof value === 'string') return value.trim() !== '';
@@ -334,7 +562,8 @@ function getQuestion(pkgId, questionId) {
   return pkg.questions.find((question) => question.id === questionId) || null;
 }
 
-const VIEW_IDS = ['landing', 'name', 'packages', 'quiz', 'result', 'teacher', 'editor'];
+const VIEW_IDS = ['landing', 'name', 'dashboard', 'packages', 'achievements', 'progress', 'profile', 'quiz', 'result', 'teacher', 'editor'];
+const STUDENT_VIEWS = ['dashboard', 'packages', 'achievements', 'progress', 'profile'];
 
 function showView(name, focusHeading = true) {
   state.view = name;
@@ -342,6 +571,7 @@ function showView(name, focusHeading = true) {
     $('#view-' + viewName).hidden = viewName !== name;
   });
   updateTopbar();
+  updateStudentNav();
   window.scrollTo(0, 0);
   const view = $('#view-' + name);
   const heading = view.querySelector('h1');
@@ -351,11 +581,42 @@ function showView(name, focusHeading = true) {
   }
 }
 
+function updateStudentNav() {
+  const nav = $('#studentNav');
+  const visible = Boolean(state.studentName) && STUDENT_VIEWS.includes(state.view);
+  nav.hidden = !visible;
+  document.body.classList.toggle('has-student-nav', visible);
+  if (!visible) return;
+  $$('.student-nav__item', nav).forEach((button) => {
+    const active = button.dataset.nav === state.view;
+    button.classList.toggle('is-active', active);
+    if (active) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  });
+}
+
+function openStudentView(name) {
+  if (!currentProfile()) {
+    openName();
+    return;
+  }
+  if (name === 'dashboard') renderDashboard();
+  else if (name === 'packages') renderPackages();
+  else if (name === 'achievements') renderAchievements();
+  else if (name === 'progress') renderProgress();
+  else if (name === 'profile') renderProfile();
+  showView(name);
+}
+
 const TOP_ACTIONS = {
   name: { label: 'Kembali', run: () => showView('landing') },
-  packages: { label: 'Beranda', run: () => showView('landing') },
+  dashboard: { label: 'Beranda', run: () => showView('landing') },
+  packages: { label: 'Dashboard', run: () => openStudentView('dashboard') },
+  achievements: { label: 'Dashboard', run: () => openStudentView('dashboard') },
+  progress: { label: 'Dashboard', run: () => openStudentView('dashboard') },
+  profile: { label: 'Dashboard', run: () => openStudentView('dashboard') },
   quiz: { label: 'Keluar', run: () => exitQuiz() },
-  result: { label: 'Beranda', run: () => showView('landing') },
+  result: { label: 'Dashboard', run: () => (state.studentName ? openStudentView('dashboard') : showView('landing')) },
   teacher: { label: 'Kunci menu', run: () => lockTeacher() },
   editor: { label: 'Menu guru', run: () => openTeacher() }
 };
@@ -397,12 +658,108 @@ function exitQuiz() {
   showView('packages');
 }
 
+function renderDashboard() {
+  const profile = currentProfile();
+  if (!profile) return;
+  const level = levelFor(profile.xp);
+  const daily = dailyXp(profile);
+  const goal = profile.dailyGoal || GAME.dailyGoal;
+  const goalPct = Math.min(100, Math.round((daily / goal) * 100));
+  const completed = completedPackageCount(profile);
+  const earned = Object.keys(profile.achievements).length;
+  const badgeTotal = Object.keys(GAME.achievements).length;
+  const recent = profile.history.slice(-3).reverse();
+  const suggested = data.packages.find((pkg) => pkg.questions.length && !(profile.packages[pkg.id] && profile.packages[pkg.id].perfect))
+    || data.packages.find((pkg) => pkg.questions.length)
+    || null;
+
+  $('#dashboardGreeting').textContent = 'Halo, ' + profile.name + '. ' + (profile.history.length ? 'Lanjutkan perjalananmu.' : 'Mulai misi pertamamu.');
+
+  const recentHtml = recent.length
+    ? '<ul class="activity">' + recent.map((entry) => `
+      <li class="activity__row">
+        <div>
+          <div class="activity__title">${esc(entry.pkgTitle)}</div>
+          <div class="activity__meta">${formatDate(entry.at)} · ${entry.correct} dari ${entry.total} benar</div>
+        </div>
+        <span class="chip">${entry.xp} XP</span>
+      </li>`).join('') + '</ul>'
+    : '<p class="muted">Belum ada aktivitas. Selesaikan satu misi untuk mengisi riwayat.</p>';
+
+  $('#dashboardContent').innerHTML = `
+    <section class="level-card" aria-labelledby="levelName">
+      <div class="level-card__top">
+        <p class="eyebrow">Level ${level.number}</p>
+        <span class="level-card__xp">${profile.xp} XP</span>
+      </div>
+      <h2 id="levelName">${esc(level.name)}</h2>
+      <div class="meter meter--level" role="progressbar" aria-label="Progres ke level berikutnya" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${level.pct}">
+        <span style="width:${level.pct}%"></span>
+      </div>
+      <p class="level-card__note">${level.nextAt == null
+        ? 'Level tertinggi sudah tercapai.'
+        : level.toNext + ' XP lagi menuju ' + esc(level.nextName) + '.'}</p>
+    </section>
+
+    <div class="stat-grid">
+      <article class="stat">
+        <span class="stat__label">Hari beruntun</span>
+        <strong class="stat__value">${profile.streak}</strong>
+        <span class="stat__note">${profile.streak ? 'Aktif hari ini atau sebelumnya.' : 'Selesaikan misi untuk memulai.'}</span>
+      </article>
+      <article class="stat">
+        <span class="stat__label">Target hari ini</span>
+        <strong class="stat__value">${daily}<span class="stat__unit">/${goal} XP</span></strong>
+        <div class="meter meter--small" role="progressbar" aria-label="Target XP harian" aria-valuemin="0" aria-valuemax="${goal}" aria-valuenow="${Math.min(daily, goal)}">
+          <span style="width:${goalPct}%"></span>
+        </div>
+      </article>
+      <article class="stat">
+        <span class="stat__label">Lencana</span>
+        <strong class="stat__value">${earned}<span class="stat__unit">/${badgeTotal}</span></strong>
+        <span class="stat__note">Terbuka dari pencapaian nyata.</span>
+      </article>
+      <article class="stat">
+        <span class="stat__label">Misi selesai</span>
+        <strong class="stat__value">${completed}<span class="stat__unit">/${data.packages.length}</span></strong>
+        <span class="stat__note">${profile.totalCorrect} jawaban benar tercatat.</span>
+      </article>
+    </div>
+
+    <div class="dash-grid">
+      <section class="panel">
+        <div class="section-head">
+          <h2>Misi berikutnya</h2>
+          <button type="button" class="btn btn--ghost btn--small" data-nav-packages>Lihat peta</button>
+        </div>
+        ${suggested
+          ? `<p class="mission-title">${esc(suggested.title)}</p>
+             <p class="muted">${suggested.questions.length} soal. ${profile.packages[suggested.id] ? 'Ulangi untuk memperbaiki skor.' : 'Belum pernah dikerjakan.'}</p>
+             <button type="button" class="btn btn--primary" data-start="${esc(suggested.id)}" style="margin-top:14px">Mulai misi</button>`
+          : '<p class="muted">Guru belum menambahkan misi yang bisa dikerjakan.</p>'}
+      </section>
+      <section class="panel">
+        <h2>Aktivitas terakhir</h2>
+        ${recentHtml}
+      </section>
+    </div>`;
+}
+
 function renderPackages() {
   const list = $('#packageList');
   const empty = $('#packagesEmpty');
+  const profile = currentProfile();
   $('#packagesStudent').textContent = state.studentName
     ? state.studentName + ', pilih misi yang mau dikerjakan.'
     : 'Pilih misi yang mau dikerjakan.';
+
+  const completed = profile ? completedPackageCount(profile) : 0;
+  const journeyPct = data.packages.length ? Math.round((completed / data.packages.length) * 100) : 0;
+  $('#journeyProgress').innerHTML = `
+    <p class="journey-head__label">${completed} dari ${data.packages.length} misi selesai</p>
+    <div class="meter meter--small" role="progressbar" aria-label="Misi yang sudah selesai" aria-valuemin="0" aria-valuemax="${data.packages.length}" aria-valuenow="${completed}">
+      <span style="width:${journeyPct}%"></span>
+    </div>`;
 
   if (!data.packages.length) {
     list.innerHTML = '';
@@ -411,16 +768,205 @@ function renderPackages() {
   }
 
   empty.hidden = true;
-  list.innerHTML = '<ul class="package-list">' + data.packages.map((pkg) => `
+  list.innerHTML = '<ul class="package-list">' + data.packages.map((pkg) => {
+    const record = profile ? profile.packages[pkg.id] : null;
+    const perfect = record && record.perfect;
+    const status = perfect
+      ? '<span class="chip chip--perfect">Sempurna</span>'
+      : record && record.completed
+        ? '<span class="chip">Selesai</span>'
+        : '';
+    const meta = record && record.bestPct != null
+      ? 'Nilai terbaik ' + record.bestPct + '%, ' + pkg.questions.length + ' soal'
+      : pkg.questions.length + ' soal, belum dikerjakan';
+    return `
     <li class="package-row">
       <div>
-        <div class="package-row__title">${esc(pkg.title)}</div>
-        <div class="package-row__meta">${pkg.questions.length} soal</div>
+        <div class="package-row__title">${esc(pkg.title)} ${status}</div>
+        <div class="package-row__meta">${meta}</div>
       </div>
       ${pkg.questions.length
-        ? `<button type="button" class="btn btn--primary" data-start="${esc(pkg.id)}">Mulai misi</button>`
+        ? `<button type="button" class="btn btn--primary" data-start="${esc(pkg.id)}">${record ? 'Ulangi misi' : 'Mulai misi'}</button>`
         : '<span class="package-row__meta">Belum ada soal</span>'}
-    </li>`).join('') + '</ul>';
+    </li>`;
+  }).join('') + '</ul>';
+}
+
+function achievementProgress(profile, id) {
+  const completed = completedPackageCount(profile);
+  if (id === 'first-mission') return Math.min(completed, 1) + '/1 misi';
+  if (id === 'perfect-score') return Math.min(profile.perfectCount, 1) + '/1 misi sempurna';
+  if (id === 'explorer') return Math.min(completed, 3) + '/3 misi';
+  if (id === 'consistent-learner') return Math.min(profile.streak, 3) + '/3 hari';
+  if (id === 'knowledge-collector') return Math.min(profile.totalCorrect, 100) + '/100 jawaban benar';
+  return profile.achievements[id] ? 'Sudah terbuka' : 'Belum terbuka';
+}
+
+function renderAchievements() {
+  const profile = currentProfile();
+  if (!profile) return;
+  const ids = Object.keys(GAME.achievements);
+  const earned = ids.filter((id) => profile.achievements[id]).length;
+  $('#achievementsSummary').textContent = earned + ' dari ' + ids.length + ' lencana terbuka. Setiap lencana memberi XP satu kali.';
+  $('#achievementsList').innerHTML = '<ul class="badge-grid">' + ids.map((id) => {
+    const definition = GAME.achievements[id];
+    const unlocked = Boolean(profile.achievements[id]);
+    return `
+      <li class="badge-card${unlocked ? ' badge-card--earned' : ''}">
+        <div class="badge-card__head">
+          <h2>${esc(definition.name)}</h2>
+          <span class="chip${unlocked ? ' chip--perfect' : ''}">${unlocked ? 'Terbuka' : 'Terkunci'}</span>
+        </div>
+        <p>${esc(definition.desc)}</p>
+        <p class="badge-card__meta">${unlocked ? 'Dibuka ' + formatDate(profile.achievements[id]) : achievementProgress(profile, id)} · +${definition.reward} XP</p>
+      </li>`;
+  }).join('') + '</ul>';
+}
+
+function renderProgress() {
+  const profile = currentProfile();
+  if (!profile) return;
+  const level = levelFor(profile.xp);
+  const accuracy = profile.totalAnswered ? Math.round((profile.totalCorrect / profile.totalAnswered) * 100) : null;
+  $('#progressSummary').textContent = profile.name + ', semua angka di sini berasal dari misi yang sudah kamu selesaikan.';
+
+  const performance = data.packages.filter((pkg) => pkg.questions.length);
+  const performanceHtml = performance.length
+    ? '<ul class="perf-list">' + performance.map((pkg) => {
+      const record = profile.packages[pkg.id];
+      const pct = record && record.bestPct != null ? record.bestPct : 0;
+      return `
+        <li class="perf">
+          <div class="perf__head">
+            <span>${esc(pkg.title)}</span>
+            <span>${record && record.bestPct != null ? record.bestPct + '%' : 'Belum'}</span>
+          </div>
+          <div class="meter meter--small" role="progressbar" aria-label="Nilai terbaik ${esc(pkg.title)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}">
+            <span style="width:${pct}%"></span>
+          </div>
+          <p class="perf__meta">${record ? record.attempts + ' percobaan, terakhir ' + formatDate(record.lastAt) : pkg.questions.length + ' soal, belum dikerjakan'}</p>
+        </li>`;
+    }).join('') + '</ul>'
+    : '<p class="muted">Guru belum menambahkan paket soal.</p>';
+
+  const history = profile.history.slice().reverse().slice(0, 8);
+  const historyHtml = history.length
+    ? '<ul class="activity">' + history.map((entry) => `
+      <li class="activity__row">
+        <div>
+          <div class="activity__title">${esc(entry.pkgTitle)}</div>
+          <div class="activity__meta">${formatDate(entry.at)} · ${entry.correct} dari ${entry.total} benar</div>
+        </div>
+        <span class="chip">${entry.pct == null ? 'Selesai' : entry.pct + '%'}</span>
+      </li>`).join('') + '</ul>'
+    : '<p class="muted">Belum ada riwayat. Selesaikan satu misi dulu.</p>';
+
+  $('#progressContent').innerHTML = `
+    <div class="stat-grid stat-grid--compact">
+      <article class="stat"><span class="stat__label">Total XP</span><strong class="stat__value">${profile.xp}</strong><span class="stat__note">Level ${level.number}, ${esc(level.name)}</span></article>
+      <article class="stat"><span class="stat__label">Akurasi</span><strong class="stat__value">${accuracy == null ? '-' : accuracy + '%'}</strong><span class="stat__note">${profile.totalCorrect} benar dari ${profile.totalAnswered} soal otomatis.</span></article>
+      <article class="stat"><span class="stat__label">Misi selesai</span><strong class="stat__value">${completedPackageCount(profile)}<span class="stat__unit">/${data.packages.length}</span></strong><span class="stat__note">Satu paket dihitung sekali.</span></article>
+    </div>
+    <section class="panel"><h2>Performa per misi</h2>${performanceHtml}</section>
+    <section class="panel"><h2>Riwayat terakhir</h2>${historyHtml}</section>`;
+}
+
+function renderProfile() {
+  const profile = currentProfile();
+  if (!profile) return;
+  const level = levelFor(profile.xp);
+  const goalOptions = GAME.dailyGoalChoices.map((value) => (
+    `<option value="${value}"${value === profile.dailyGoal ? ' selected' : ''}>${value} XP</option>`
+  )).join('');
+
+  $('#profileContent').innerHTML = `
+    <div class="profile-grid">
+      <section class="panel profile-card">
+        <p class="eyebrow">Astronot</p>
+        <h2>${esc(profile.name)}</h2>
+        <p class="muted">Level ${level.number}, ${esc(level.name)}</p>
+        <dl class="profile-facts">
+          <div><dt>Total XP</dt><dd>${profile.xp}</dd></div>
+          <div><dt>Jawaban benar</dt><dd>${profile.totalCorrect}</dd></div>
+          <div><dt>Lencana</dt><dd>${Object.keys(profile.achievements).length}</dd></div>
+          <div><dt>Mulai belajar</dt><dd>${formatDate(profile.createdAt)}</dd></div>
+        </dl>
+      </section>
+      <section class="panel">
+        <h2>Target harian</h2>
+        <p class="muted">Pilih target XP yang masuk akal untuk satu hari.</p>
+        <form id="goalForm" class="goal-form" novalidate>
+          <div class="field">
+            <label for="dailyGoal">Target XP</label>
+            <select id="dailyGoal">${goalOptions}</select>
+          </div>
+          <button class="btn btn--primary" type="submit">Simpan target</button>
+        </form>
+        <p class="hint">Target saat ini ${profile.dailyGoal} XP per hari. Target tidak menambah XP.</p>
+      </section>
+    </div>
+    <div class="actions profile-actions">
+      <button type="button" class="btn btn--secondary" id="btnProfileName">Ganti nama</button>
+      <button type="button" class="btn btn--ghost" id="btnProfileHome">Kembali ke beranda</button>
+      <button type="button" class="btn btn--danger" id="btnResetProgress">Hapus progres murid ini</button>
+    </div>`;
+}
+
+function resetProgress() {
+  const profile = currentProfile();
+  if (!profile) return;
+  if (!confirm('Hapus seluruh progres ' + profile.name + '? Paket soal tidak ikut terhapus.')) return;
+  delete progress.profiles[normalize(state.studentName)];
+  saveProgress();
+  state.studentName = '';
+  openName();
+}
+
+function renderResultRewards(reward) {
+  const box = $('#resultRewards');
+  if (!reward) {
+    box.hidden = true;
+    box.innerHTML = '';
+    return;
+  }
+  const goalPct = Math.min(100, Math.round((reward.dailyXp / reward.dailyGoal) * 100));
+  const breakdown = [];
+  if (reward.answerXp) breakdown.push(reward.answerXp + ' XP dari jawaban yang baru benar');
+  if (reward.completeXp) breakdown.push(reward.completeXp + ' XP karena menyelesaikan misi');
+  if (reward.perfectXp) breakdown.push(reward.perfectXp + ' XP bonus misi sempurna');
+  if (reward.achievementXp) breakdown.push(reward.achievementXp + ' XP dari lencana baru');
+  const breakdownHtml = breakdown.length
+    ? '<ul class="reward-list">' + breakdown.map((line) => '<li>' + line + '</li>').join('') + '</ul>'
+    : '<p class="muted">Tidak ada XP baru dari percobaan ini. Skor terbaikmu sudah tercatat.</p>';
+  const levelHtml = reward.levelAfter.number > reward.levelBefore.number
+    ? `<p class="reward-up">Naik ke level ${reward.levelAfter.number}, ${esc(reward.levelAfter.name)}.</p>`
+    : '';
+  const achievementsHtml = reward.newAchievements.length
+    ? '<ul class="reward-badges">' + reward.newAchievements.map((item) => (
+      `<li><strong>${esc(item.name)}</strong> +${item.reward} XP</li>`
+    )).join('') + '</ul>'
+    : '';
+
+  box.hidden = false;
+  box.innerHTML = `
+    <section class="reward-card" aria-labelledby="rewardTitle">
+      <div class="reward-card__top">
+        <div>
+          <p class="eyebrow">Hadiah misi</p>
+          <h2 id="rewardTitle">+${reward.gained} XP</h2>
+        </div>
+        <span class="chip">${reward.streak} hari beruntun</span>
+      </div>
+      ${breakdownHtml}
+      ${levelHtml}
+      ${achievementsHtml}
+      <div class="reward-goal">
+        <div class="section-head"><span>Target harian</span><span>${reward.dailyXp}/${reward.dailyGoal} XP</span></div>
+        <div class="meter meter--small" role="progressbar" aria-label="Target XP harian" aria-valuemin="0" aria-valuemax="${reward.dailyGoal}" aria-valuenow="${Math.min(reward.dailyXp, reward.dailyGoal)}">
+          <span style="width:${goalPct}%"></span>
+        </div>
+      </div>
+    </section>`;
 }
 
 function startQuiz(pkgId) {
@@ -564,7 +1110,8 @@ function finishQuiz() {
     correct: score.correct,
     total: score.total,
     pct: score.pct,
-    tier: score.tier
+    tier: score.tier,
+    rewards: recordAttempt(pkg, score)
   };
   renderResult();
   showView('result');
@@ -619,6 +1166,8 @@ function renderResult() {
       scoreEl.classList.add('sweep');
     }
   }
+
+  renderResultRewards(result.rewards);
 
   const list = $('#reviewList');
   const stagger = result.tier === 'retry';
@@ -936,7 +1485,6 @@ function openPin() {
 function wireEvents() {
   $('#btnStudent').addEventListener('click', openName);
   $('#btnTeacher').addEventListener('click', openPin);
-  $('#btnChangeName').addEventListener('click', openName);
 
   $('#nameForm').addEventListener('submit', (event) => {
     event.preventDefault();
@@ -949,8 +1497,40 @@ function wireEvents() {
       return;
     }
     state.studentName = name;
-    renderPackages();
-    showView('packages');
+    ensureProfile(name);
+    saveProgress();
+    renderDashboard();
+    showView('dashboard');
+  });
+
+  $('#studentNav').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-nav]');
+    if (button) openStudentView(button.dataset.nav);
+  });
+
+  $('#btnDashJourney').addEventListener('click', () => openStudentView('packages'));
+
+  $('#dashboardContent').addEventListener('click', (event) => {
+    const start = event.target.closest('[data-start]');
+    if (start) startQuiz(start.dataset.start);
+    if (event.target.closest('[data-nav-packages]')) openStudentView('packages');
+  });
+
+  $('#profileContent').addEventListener('submit', (event) => {
+    if (event.target.id !== 'goalForm') return;
+    event.preventDefault();
+    const profile = currentProfile();
+    if (!profile) return;
+    const value = Number($('#dailyGoal').value);
+    if (!GAME.dailyGoalChoices.includes(value)) return;
+    profile.dailyGoal = value;
+    saveProgress();
+    renderProfile();
+  });
+  $('#profileContent').addEventListener('click', (event) => {
+    if (event.target.closest('#btnProfileName')) openName();
+    if (event.target.closest('#btnProfileHome')) showView('landing');
+    if (event.target.closest('#btnResetProgress')) resetProgress();
   });
 
   $('#packageList').addEventListener('click', (event) => {
@@ -992,19 +1572,15 @@ function wireEvents() {
     if (!state.result) return;
     const pkg = getPackage(state.result.pkgId);
     if (!pkg || !pkg.questions.length) {
-      renderPackages();
-      showView('packages');
+      openStudentView('packages');
       return;
     }
     state.quiz = { pkgId: state.result.pkgId, index: 0, answers: {} };
     renderQuiz();
     showView('quiz');
   });
-  $('#btnOther').addEventListener('click', () => {
-    renderPackages();
-    showView('packages');
-  });
-  $('#btnHome').addEventListener('click', () => showView('landing'));
+  $('#btnOther').addEventListener('click', () => openStudentView('packages'));
+  $('#btnHome').addEventListener('click', () => openStudentView('dashboard'));
 
   $('#pinForm').addEventListener('submit', (event) => {
     event.preventDefault();
@@ -1429,6 +2005,40 @@ function runSelfTest() {
   check('kunci isian menampilkan alternatif', () => {
     eq(formatKey({ type: 'short', answer: '7|tujuh' }), '7 atau tujuh');
   });
+  check('level mengikuti ambang XP', () => {
+    eq(levelFor(0).name, 'Space Cadet');
+    eq(levelFor(150).name, 'Junior Explorer');
+    eq(levelFor(1000).number, 5);
+    eq(levelFor(1000).name, 'Cosmic Master');
+  });
+  check('XP pertama menghitung jawaban, misi, dan lencana', () => {
+    const profile = emptyProfile('Uji');
+    const pkg = { id: 'p1', title: 'Uji', questions: [] };
+    const reward = applyAttempt(profile, pkg, { correct: 2, total: 2, pct: 100 }, '2026-12-06', '2026-12-05');
+    eq(reward.answerXp, 20);
+    eq(reward.completeXp, 50);
+    eq(reward.perfectXp, 30);
+    eq(reward.achievementXp, 50);
+    eq(reward.gained, 150);
+    eq(profile.xp, 150);
+    eq(reward.levelAfter.number, 2);
+  });
+  check('XP tidak diberikan ulang untuk skor yang sama', () => {
+    const profile = emptyProfile('Uji');
+    const pkg = { id: 'p1', title: 'Uji', questions: [] };
+    const score = { correct: 2, total: 2, pct: 100 };
+    applyAttempt(profile, pkg, score, '2026-12-06', '2026-12-05');
+    const reward = applyAttempt(profile, pkg, score, '2026-12-06', '2026-12-05');
+    eq(reward.gained, 0);
+    eq(profile.xp, 150);
+  });
+  check('streak bertambah pada hari berikutnya', () => {
+    const profile = emptyProfile('Uji');
+    const pkg = { id: 'p1', title: 'Uji', questions: [] };
+    applyAttempt(profile, pkg, { correct: 1, total: 2, pct: 50 }, '2026-12-05', '2026-12-04');
+    applyAttempt(profile, pkg, { correct: 2, total: 2, pct: 100 }, '2026-12-06', '2026-12-05');
+    eq(profile.streak, 2);
+  });
 
   return results;
 }
@@ -1448,6 +2058,7 @@ function showSelfTest(results) {
 
 function init() {
   data = loadData();
+  progress = loadProgress();
   if (!storageAvailable) {
     showStorageBanner('Penyimpanan browser tidak tersedia. Perubahan hanya bertahan selama halaman ini terbuka.');
   }

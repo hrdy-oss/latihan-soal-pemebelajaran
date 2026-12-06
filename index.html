@@ -20,25 +20,33 @@
   </nav>
 </header>
 
+<nav id="studentNav" class="student-nav" aria-label="Navigasi murid" hidden>
+  <button type="button" class="student-nav__item" data-nav="dashboard">Beranda</button>
+  <button type="button" class="student-nav__item" data-nav="packages">Misi</button>
+  <button type="button" class="student-nav__item" data-nav="achievements">Lencana</button>
+  <button type="button" class="student-nav__item" data-nav="progress">Progress</button>
+  <button type="button" class="student-nav__item" data-nav="profile">Profil</button>
+</nav>
+
 <main id="main" class="shell" tabindex="-1">
 
   <section id="view-landing" class="view" aria-labelledby="landingTitle">
     <div class="landing">
       <div class="landing__intro">
-        <div class="hero-art" aria-hidden="true">
+        <div class="hero-art" aria-hidden="true" data-parallax>
           <img class="hero-art__astronaut" src="assets/astronaut.svg" alt="" width="315" height="447" fetchpriority="high">
           <img class="hero-art__planet hero-art__planet--ring" src="assets/planet-cincin.svg" alt="" width="200" height="200" fetchpriority="high">
           <img class="hero-art__planet hero-art__planet--blue" src="assets/planet-biru.svg" alt="" width="120" height="120">
         </div>
         <h1 id="landingTitle"><span class="mark">Latihan soal</span> dari gurumu.</h1>
-        <p class="lead">Pilih peran, lalu mulai misi. Murid menjawab soal, guru menyiapkan soal.</p>
+        <p class="lead">Pilih peran, lalu mulai misi. Murid menjawab soal dan mengumpulkan XP, guru menyiapkan soal.</p>
         <p class="note">Data tersimpan di browser ini. Tanpa akun dan tanpa server.</p>
       </div>
       <div class="roles">
         <button type="button" class="role role--student" id="btnStudent">
           <span class="role__label">Saya murid</span>
-          <span class="role__desc">Isi nama, pilih misi, lalu jawab soalnya.</span>
-          <span class="role__go">Mulai misi</span>
+          <span class="role__desc">Isi nama, pilih planet misi, kumpulkan XP.</span>
+          <span class="role__go">Mulai perjalanan</span>
         </button>
         <button type="button" class="role role--teacher" id="btnTeacher">
           <span class="role__label">Saya guru</span>
@@ -53,32 +61,73 @@
     <div class="narrow">
       <div class="card">
         <h1 id="nameTitle">Siapa namamu?</h1>
-        <p class="muted">Nama dipakai di laporan misimu.</p>
+        <p class="muted">Nama yang sama akan melanjutkan progres di browser ini.</p>
         <form id="nameForm" class="stack" novalidate style="margin-top:18px">
           <div class="field">
             <label for="studentName">Nama</label>
             <input id="studentName" name="studentName" maxlength="40" autocomplete="name" placeholder="Tulis namamu">
           </div>
           <p class="form-error" id="nameError" role="alert" hidden></p>
-          <button class="btn btn--primary" type="submit">Lihat misi latihan</button>
+          <button class="btn btn--primary" type="submit">Buka dashboard</button>
         </form>
       </div>
     </div>
   </section>
 
+  <section id="view-dashboard" class="view" aria-labelledby="dashboardTitle" hidden>
+    <div class="page-head">
+      <div>
+        <h1 id="dashboardTitle">Dashboard</h1>
+        <p class="muted" id="dashboardGreeting"></p>
+      </div>
+      <button type="button" class="btn btn--primary" id="btnDashJourney">Pilih misi</button>
+    </div>
+    <div id="dashboardContent"></div>
+  </section>
+
   <section id="view-packages" class="view" aria-labelledby="packagesTitle" hidden>
     <div class="page-head">
       <div>
-        <h1 id="packagesTitle">Pilih misi latihan</h1>
+        <h1 id="packagesTitle">Peta misi</h1>
         <p class="muted" id="packagesStudent"></p>
       </div>
-      <button type="button" class="btn btn--ghost" id="btnChangeName">Ganti nama</button>
+      <div class="journey-head" id="journeyProgress"></div>
     </div>
     <div id="packageList"></div>
     <div id="packagesEmpty" class="empty" hidden>
       <p>Guru belum menambahkan misi latihan.</p>
       <p>Kembali ke awal dan coba lagi nanti.</p>
     </div>
+  </section>
+
+  <section id="view-achievements" class="view" aria-labelledby="achievementsTitle" hidden>
+    <div class="page-head">
+      <div>
+        <h1 id="achievementsTitle">Pencapaian</h1>
+        <p class="muted" id="achievementsSummary"></p>
+      </div>
+    </div>
+    <div id="achievementsList"></div>
+  </section>
+
+  <section id="view-progress" class="view" aria-labelledby="progressTitle" hidden>
+    <div class="page-head">
+      <div>
+        <h1 id="progressTitle">Progress belajar</h1>
+        <p class="muted" id="progressSummary"></p>
+      </div>
+    </div>
+    <div id="progressContent"></div>
+  </section>
+
+  <section id="view-profile" class="view" aria-labelledby="profileTitle" hidden>
+    <div class="page-head">
+      <div>
+        <h1 id="profileTitle">Profil</h1>
+        <p class="muted">Data belajar tersimpan di browser ini.</p>
+      </div>
+    </div>
+    <div id="profileContent"></div>
   </section>
 
   <section id="view-quiz" class="view" aria-labelledby="quizTitle" hidden>
@@ -108,6 +157,7 @@
       </div>
       <img class="result-planet" src="assets/planet-cincin.svg" alt="" aria-hidden="true" width="180" height="180">
     </div>
+    <div id="resultRewards" class="rewards" aria-live="polite" hidden></div>
     <h2 class="review-heading">Pembahasan</h2>
     <ol id="reviewList" class="review"></ol>
     <div class="actions">
