@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Aplikasi latihan soal untuk murid dan guru. Data tersimpan di browser.">
-<title>Latihan Soal</title>
+<meta name="description" content="Latihan soal bertema misi antariksa untuk murid dan guru. Data tersimpan di browser.">
+<meta name="theme-color" content="#070B1C">
+<title>Latihan Soal, Misi Antariksa</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -13,10 +14,10 @@
 <div class="banner" id="storageBanner" role="alert" hidden></div>
 
 <header class="topbar">
-  <div class="shell topbar__inner">
+  <nav class="shell topbar__inner" aria-label="Navigasi utama">
     <span class="brand"><img class="brand__icon" src="assets/planet-cincin.svg" alt="" width="30" height="30">Latihan <span class="mark">Soal</span></span>
     <button type="button" class="btn btn--ghost" id="topAction" hidden></button>
-  </div>
+  </nav>
 </header>
 
 <main id="main" class="shell" tabindex="-1">
@@ -25,25 +26,24 @@
     <div class="landing">
       <div class="landing__intro">
         <div class="hero-art" aria-hidden="true">
-          <img class="hero-art__astronaut" src="assets/astronaut.svg" alt="" width="315" height="447">
-          <img class="hero-art__planet hero-art__planet--ring" src="assets/planet-cincin.svg" alt="" width="200" height="200">
+          <img class="hero-art__astronaut" src="assets/astronaut.svg" alt="" width="315" height="447" fetchpriority="high">
+          <img class="hero-art__planet hero-art__planet--ring" src="assets/planet-cincin.svg" alt="" width="200" height="200" fetchpriority="high">
           <img class="hero-art__planet hero-art__planet--blue" src="assets/planet-biru.svg" alt="" width="120" height="120">
-          <img class="hero-art__planet hero-art__planet--purple" src="assets/planet-ungu.svg" alt="" width="120" height="120">
         </div>
         <h1 id="landingTitle"><span class="mark">Latihan soal</span> dari gurumu.</h1>
-        <p class="lead">Pilih peran untuk mulai. Murid menjawab soal, guru menyiapkan soal.</p>
-        <p class="note">Data tersimpan di browser ini. Tidak ada akun dan tidak ada server.</p>
+        <p class="lead">Pilih peran, lalu mulai misi. Murid menjawab soal, guru menyiapkan soal.</p>
+        <p class="note">Data tersimpan di browser ini. Tanpa akun dan tanpa server.</p>
       </div>
       <div class="roles">
         <button type="button" class="role role--student" id="btnStudent">
           <span class="role__label">Saya murid</span>
-          <span class="role__desc">Isi nama, pilih paket, lalu kerjakan soal.</span>
-          <span class="role__go">Mulai mengerjakan</span>
+          <span class="role__desc">Isi nama, pilih misi, lalu jawab soalnya.</span>
+          <span class="role__go">Mulai misi</span>
         </button>
         <button type="button" class="role role--teacher" id="btnTeacher">
           <span class="role__label">Saya guru</span>
-          <span class="role__desc">Buat dan ubah soal. Perlu PIN.</span>
-          <span class="role__go">Masuk menu guru</span>
+          <span class="role__desc">Siapkan paket soal dan misi. Perlu PIN.</span>
+          <span class="role__go">Masuk ruang guru</span>
         </button>
       </div>
     </div>
@@ -53,14 +53,14 @@
     <div class="narrow">
       <div class="card">
         <h1 id="nameTitle">Siapa namamu?</h1>
-        <p class="muted">Nama dipakai untuk menampilkan hasil latihan.</p>
+        <p class="muted">Nama dipakai di laporan misimu.</p>
         <form id="nameForm" class="stack" novalidate style="margin-top:18px">
           <div class="field">
             <label for="studentName">Nama</label>
             <input id="studentName" name="studentName" maxlength="40" autocomplete="name" placeholder="Tulis namamu">
           </div>
           <p class="form-error" id="nameError" role="alert" hidden></p>
-          <button class="btn btn--primary" type="submit">Lihat paket latihan</button>
+          <button class="btn btn--primary" type="submit">Lihat misi latihan</button>
         </form>
       </div>
     </div>
@@ -69,14 +69,14 @@
   <section id="view-packages" class="view" aria-labelledby="packagesTitle" hidden>
     <div class="page-head">
       <div>
-        <h1 id="packagesTitle">Pilih paket latihan</h1>
+        <h1 id="packagesTitle">Pilih misi latihan</h1>
         <p class="muted" id="packagesStudent"></p>
       </div>
       <button type="button" class="btn btn--ghost" id="btnChangeName">Ganti nama</button>
     </div>
     <div id="packageList"></div>
     <div id="packagesEmpty" class="empty" hidden>
-      <p>Guru belum menambahkan paket latihan.</p>
+      <p>Guru belum menambahkan misi latihan.</p>
       <p>Kembali ke awal dan coba lagi nanti.</p>
     </div>
   </section>
@@ -86,7 +86,7 @@
       <span id="quizStudent"></span>
       <span id="quizProgressText"></span>
     </div>
-    <div class="progress" id="quizProgress" role="progressbar" aria-label="Kemajuan latihan" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0">
+    <div class="progress" id="quizProgress" role="progressbar" aria-label="Kemajuan misi" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0">
       <span class="progress__bar" id="quizProgressBar"></span>
     </div>
     <h1 id="quizTitle" style="margin-bottom:18px"></h1>
@@ -95,7 +95,7 @@
 
   <section id="view-result" class="view" aria-labelledby="resultTitle" hidden>
     <div class="result-head">
-      <h1 id="resultTitle">Hasil latihan</h1>
+      <h1 id="resultTitle">Laporan misi</h1>
       <p class="muted" id="resultStudent"></p>
       <p class="muted" id="resultPkg"></p>
     </div>
@@ -106,14 +106,14 @@
         <p class="result-pct" id="resultPct"></p>
         <p class="result-msg" id="resultMsg"></p>
       </div>
-      <img class="result-planet" src="assets/planet-merah.svg" alt="" aria-hidden="true" width="180" height="180">
+      <img class="result-planet" src="assets/planet-cincin.svg" alt="" aria-hidden="true" width="180" height="180">
     </div>
     <h2 class="review-heading">Pembahasan</h2>
     <ol id="reviewList" class="review"></ol>
     <div class="actions">
-      <button type="button" class="btn btn--primary" id="btnRetry">Ulangi latihan</button>
-      <button type="button" class="btn btn--secondary" id="btnOther">Pilih paket lain</button>
-      <button type="button" class="btn btn--ghost" id="btnHome">Kembali ke awal</button>
+      <button type="button" class="btn btn--primary" id="btnRetry">Ulangi misi</button>
+      <button type="button" class="btn btn--secondary" id="btnOther">Pilih misi lain</button>
+      <button type="button" class="btn btn--ghost" id="btnHome">Kembali ke beranda</button>
     </div>
   </section>
 
@@ -137,7 +137,7 @@
       <div class="toolbar__right">
         <button type="button" class="btn btn--secondary" id="btnExport">Ekspor data</button>
         <button type="button" class="btn btn--secondary" id="btnImport">Impor data</button>
-        <input id="importFile" type="file" accept="application/json,.json" hidden>
+        <input id="importFile" type="file" accept="application/json,.json" aria-label="Pilih file JSON untuk impor" hidden>
       </div>
     </div>
 

@@ -357,7 +357,7 @@ function lockTeacher() {
 }
 
 function exitQuiz() {
-  if (state.quiz && !confirm('Keluar dari latihan? Jawaban yang sudah diisi akan hilang.')) return;
+  if (state.quiz && !confirm('Keluar dari misi? Jawaban yang sudah diisi akan hilang.')) return;
   state.quiz = null;
   renderPackages();
   showView('packages');
@@ -367,8 +367,8 @@ function renderPackages() {
   const list = $('#packageList');
   const empty = $('#packagesEmpty');
   $('#packagesStudent').textContent = state.studentName
-    ? state.studentName + ', pilih paket yang mau dikerjakan.'
-    : 'Pilih paket yang mau dikerjakan.';
+    ? state.studentName + ', pilih misi yang mau dikerjakan.'
+    : 'Pilih misi yang mau dikerjakan.';
 
   if (!data.packages.length) {
     list.innerHTML = '';
@@ -384,7 +384,7 @@ function renderPackages() {
         <div class="package-row__meta">${pkg.questions.length} soal</div>
       </div>
       ${pkg.questions.length
-        ? `<button type="button" class="btn btn--primary" data-start="${esc(pkg.id)}">Mulai</button>`
+        ? `<button type="button" class="btn btn--primary" data-start="${esc(pkg.id)}">Mulai misi</button>`
         : '<span class="package-row__meta">Belum ada soal</span>'}
     </li>`).join('') + '</ul>';
 }
@@ -544,11 +544,11 @@ function renderResult() {
   }
 
   $('#resultStudent').textContent = state.studentName
-    ? state.studentName + ', ini hasil latihanmu.'
-    : 'Ini hasil latihanmu.';
-  $('#resultPkg').textContent = 'Paket: ' + pkg.title;
+    ? state.studentName + ', ini laporan misimu.'
+    : 'Ini laporan misimu.';
+  $('#resultPkg').textContent = 'Misi: ' + pkg.title;
 
-  const labels = { perfect: 'SEMPURNA', good: 'BAGUS', retry: 'AYO COBA LAGI', done: 'SELESAI' };
+  const labels = { perfect: 'MISI SEMPURNA', good: 'MISI BAGUS', retry: 'COBA LAGI', done: 'SELESAI' };
   const oldStamp = $('#stamp');
   const stamp = document.createElement('div');
   stamp.id = 'stamp';
@@ -565,13 +565,13 @@ function renderResult() {
 
   scoreEl.classList.remove('sweep');
   if (result.total === 0) {
-    scoreEl.textContent = 'Latihan selesai';
+    scoreEl.textContent = 'Misi selesai';
     pctEl.textContent = 'Tidak ada soal yang dinilai otomatis.';
     msgEl.textContent = 'Jawaban esai menunggu koreksi guru.';
   } else {
     scoreEl.textContent = result.correct + ' dari ' + result.total + ' benar';
     pctEl.textContent = result.pct + '%';
-    if (perfect) msgEl.textContent = 'Semua soal otomatis benar.' + essayNote;
+    if (perfect) msgEl.textContent = 'Semua soal otomatis benar. Misi berhasil.' + essayNote;
     else if (result.tier === 'good') msgEl.textContent = 'Sebagian besar sudah benar. Periksa pembahasan di bawah.' + essayNote;
     else msgEl.textContent = 'Masih ada yang perlu dilatih. Pembahasan di bawah membantu.' + essayNote;
 
@@ -899,8 +899,8 @@ function wireEvents() {
   $('#pinForm').addEventListener('submit', (event) => {
     event.preventDefault();
     if ($('#pinInput').value === TEACHER_PIN) {
-      $('#pinDialog').close();
       state.teacherUnlocked = true;
+      $('#pinDialog').close();
       renderTeacher();
       showView('teacher');
     } else {
@@ -909,6 +909,12 @@ function wireEvents() {
     }
   });
   $('#btnPinCancel').addEventListener('click', () => $('#pinDialog').close());
+  /* Fokus kembali ke tombol pembuka bila dialog dibatalkan, bukan jatuh ke body. */
+  $('#pinDialog').addEventListener('close', () => {
+    if (!state.teacherUnlocked && !$('#view-landing').hidden) {
+      $('#btnTeacher').focus();
+    }
+  });
 
   $('#newPackageForm').addEventListener('submit', (event) => {
     event.preventDefault();
