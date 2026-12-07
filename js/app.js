@@ -90,24 +90,24 @@ function seedData() {
           {
             id: uid(),
             type: 'mc',
-            text: 'Berapa hasil 7 + 5?',
-            options: ['10', '11', '12', '13'],
+            text: 'Apakah kamu suka tertarik dengan platfrom kecil ini?',
+            options: ['ya', 'iyaa dong', 'Super iyaa', 'Super iyaaa donggg'],
             answer: 2,
             explanation: '7 + 5 = 12.'
           },
           {
             id: uid(),
             type: 'tf',
-            text: 'Air membeku pada suhu 0 derajat Celsius.',
+            text: 'Apakah website ini bergina.',
             answer: true,
-            explanation: 'Pada tekanan normal, air membeku pada 0 derajat Celsius.'
+            explanation: 'Ya sangat membantu,terima kasih pada devlopernya ig:@_hafizhryd'
           },
           {
             id: uid(),
             type: 'short',
-            text: 'Hewan yang dikenal sebagai raja hutan adalah ...',
-            answer: 'singa',
-            explanation: 'Singa sering dijuluki raja hutan.'
+            text: 'Lelaki Paling Tampan adalah',
+            answer: 'Hafizh',
+            explanation: 'Yap benar sekali'
           },
           {
             id: uid(),
